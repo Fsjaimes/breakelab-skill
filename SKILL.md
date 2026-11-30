@@ -16,7 +16,10 @@ Entrada: `$ARGUMENTS` (archivos, endpoint o módulo a revisar y, opcionalmente, 
 1. **Alcance:** identifica los archivos de código y sus tests. Lista rutas concretas.
 2. **Stack:** detecta herramientas en composer.json (Pest/PHPUnit, Infection, pest-plugin-mutate), package.json (Vitest/Jest, fast-check, Stryker) o pyproject (pytest, Hypothesis, mutmut). Anota lo que falta; no instales nada sin preguntar.
 3. **Línea base:** corre la suite actual del alcance. Si ya falla, detente y avísalo: no se verifica sobre una base rota.
-4. **Criterios de aceptación:** busca un archivo de criterios (p. ej. `docs/criterios/<tema>.md`) o pídelos al usuario. Conviértelos en reglas verificables y muéstraselas. Marca como **ambigüedad** todo lo que ni el código ni el usuario resuelven (¿18 incluido?, ¿decimales?, ¿máximo?). No las resuelvas tú: pregúntalas ahora si bloquean, si no van al informe.
+4. **Criterios de aceptación:** busca un archivo de criterios (p. ej. `docs/criterios/<tema>.md`) o pídelos al usuario. Conviértelos en reglas verificables y muéstraselas. Marca como **ambigüedad** todo lo que ni el código ni el usuario resuelven (¿18 incluido?, ¿decimales?, ¿máximo?). No las resuelvas tú: pregúntalas ahora si bloquean, si no van al informe. Clasifica cada una:
+   - **Duda de negocio:** una regla de cómo debe funcionar el negocio que solo alguien del negocio puede decidir: quién puede hacer algo, cuánto, cuándo, en qué orden, qué pasa si… (¿un cliente con deuda puede hacer pedidos?, ¿el descuento se aplica antes o después del impuesto?).
+   - **Pregunta técnica:** una decisión de implementación que no cambia las reglas del negocio (formato de un dato, mensaje de error, límite de tamaño).
+   Si no está claro, es de negocio.
    Guarda los criterios en `.breaklab/<fecha>-<slug>/criterios.md` con la plantilla de "Formato de los archivos".
 
 ## Fase 2. Elegir técnicas
@@ -52,9 +55,11 @@ Lanza un subagente por técnica con la herramienta Agent (tipo general-purpose),
 
 - No reciben esta conversación. Solo: rutas del alcance, `criterios.md`, el comando para correr tests y su técnica.
 - Su trabajo es encontrar fallos reales. "No encontré nada relevante" es una respuesta válida; no se inventan hallazgos para llenar.
-- Cada hallazgo exige evidencia ejecutada: el comando o test que corrieron y su salida. Sin evidencia, no se reporta.
+- Cada fallo o test débil exige evidencia ejecutada: el comando o test que corrieron y su salida. Sin evidencia, no se reporta. Una ambigüedad exige mostrar qué hace hoy el sistema: la línea de código que lo decide o una ejecución.
 - No modifican código de producción. Solo escriben archivos nuevos de test marcados con el grupo `breaklab` (Pest: `->group('breaklab')`; Vitest/Jest: `describe('breaklab', ...)`; pytest: `@pytest.mark.breaklab`).
 - Si un hallazgo depende de algo que los criterios no definen, se reporta como ambigüedad, no como fallo.
+- Si al revisar notan una regla de negocio que nadie definió, la reportan aunque no haya fallo ni test: `tipo: ambiguedad`, `clase: negocio`, qué hace hoy el sistema y dónde. Son tan importantes como los fallos.
+- Terminan con un bloque `probado:` aunque no hayan encontrado nada: qué áreas o casos intentaron (p. ej. "edad: 17, 18, 18.5, -1, '18', vacío, 1e3"), cuántos, cuántos hallazgos salieron y qué no alcanzaron a cubrir.
 - Formato de cada hallazgo:
 
 ```
@@ -67,6 +72,8 @@ Lanza un subagente por técnica con la herramienta Agent (tipo general-purpose),
   gravedad: alta | media | baja
   confianza: 0-100
   tipo: fallo | ambiguedad | test-debil
+  clase: negocio | tecnica (solo si tipo es ambiguedad)
+  comportamiento_actual: qué hace hoy el sistema, en lenguaje sencillo (solo si tipo es ambiguedad)
   test: ruta del test que lo demuestra (si falta, lo completa el juez)
   comando_test: comando para correr solo ese test
   depende_de: id de la ambigüedad en criterios.md (A1, A2…) o vacío
@@ -95,29 +102,54 @@ Lanza un subagente juez nuevo. No juzgues tú: esta sesión pudo haber escrito e
 
 1. Lo reproduce. Si no se reproduce, lo rechaza con el motivo.
 2. Si se reproduce y viola un criterio, escribe (o valida el que dejó el revisor) un test del grupo `breaklab` que falle hoy por esa razón exacta, lo ejecuta y adjunta la salida. Solo entonces queda **confirmado**: completa `test` y `comando_test` y lo deja en `estado: pendiente`.
-3. Si depende de algo no definido, lo marca como ambigüedad: reutiliza su id `A<n>` de `criterios.md` o la agrega ahí con uno nuevo. Si además se reproduce un fallo que depende de esa decisión, lo confirma igual pero con `depende_de: A<n>` y `estado: esperando-decision`.
+3. Si depende de algo no definido, lo marca como ambigüedad: reutiliza su id `A<n>` de `criterios.md` o la agrega ahí con uno nuevo. Comprueba que lo que dice sobre el comportamiento actual es cierto y confirma su clase (negocio o técnica). Una duda de negocio no se rechaza por no tener test: solo si el comportamiento descrito no es real o si los criterios ya la responden. Si además se reproduce un fallo que depende de esa decisión, lo confirma igual pero con `depende_de: A<n>` y `estado: esperando-decision`.
 4. Funde duplicados entre técnicas y anota cuáles lo encontraron.
 5. Para `test-debil`, confirma que el test nuevo pasa con el código actual.
 6. Revisa la `explicacion_simple` de cada hallazgo confirmado: que describa el mismo problema que el test demuestra y cumpla las reglas de "Explicación sencilla". Si no las cumple, la reescribe.
 
-El juez no arregla código.
+El juez no arregla código. Termina con un resumen de su decisión: cuántos hallazgos recibió, cuáles confirmó (con su id `F<n>` y gravedad), cuáles rechazó y por qué en pocas palabras, cuáles pasó a pregunta (`A<n>`, separando dudas de negocio y preguntas técnicas) y cuáles fundió por estar duplicados.
 
 ## Fase 5. Entregar
 
 Escribe `.breaklab/<fecha>-<slug>/informe.md` con la plantilla de "Formato de los archivos" y `hallazgos.json` (los mismos campos de cada hallazgo, para automatizar después; estructura en "Formato de los archivos"). El informe lleva:
 
-1. **Veredicto** en dos líneas y contadores: fallos confirmados por gravedad, tests reforzados, rechazados, ambigüedades.
+1. **Veredicto** en dos líneas y contadores: fallos confirmados por gravedad, dudas de negocio, preguntas técnicas, tests reforzados, rechazados.
 2. **Fallos confirmados**, de mayor a menor gravedad. Cada uno con dos versiones del problema: **En pocas palabras** (sin tecnicismos, para cualquier persona) y **Detalle técnico** (archivo:línea, qué falla y por qué). Después, cómo reproducirlo, el test que lo demuestra y la(s) técnica(s) que lo encontraron.
-3. **Preguntas para ti**: cada ambigüedad como una decisión concreta con sus opciones, explicada también sin tecnicismos, con el mismo id `A<n>` que en `criterios.md` y los fallos que esperan esa respuesta.
-4. **Tests reforzados y métricas** por técnica: puntaje de mutación antes y después, propiedades probadas, entradas generadas, semillas.
-5. **Rechazados**, con el motivo en una línea.
-6. **Lo que no se cubrió** y los límites de las técnicas usadas.
-7. **Reglas candidatas** para CLAUDE.md o REVIEW.md cuando un patrón aparezca dos o más veces. Proponlas, no las apliques.
-8. **Para corregir**: las reglas que debe seguir quien arregle los fallos (sección de la plantilla), para que cualquier agente pueda hacerlo solo con la carpeta de la revisión.
+3. **Dudas de negocio**, en detalle y sin tecnicismos: la pregunta, por qué surgió, qué hace hoy el sistema con un ejemplo concreto, las opciones con lo que provoca cada una, a quién afecta, quién debería decidirla y los fallos que esperan la respuesta. Mismo id `A<n>` que en `criterios.md`.
+4. **Preguntas técnicas**: cada una como una decisión concreta con sus opciones, también sin tecnicismos, con su id `A<n>` y los fallos que esperan la respuesta.
+5. **Qué se probó y métricas**, por técnica y por revisor: lo que intentó (del bloque `probado:`), cuántos hallazgos salieron y qué no cubrió; puntaje de mutación antes y después, propiedades probadas, entradas generadas, semillas. Al final, la decisión del juez: recibidos, confirmados, rechazados, pasados a pregunta y fundidos.
+6. **Rechazados**, con el motivo en una línea.
+7. **Lo que no se cubrió** y los límites de las técnicas usadas.
+8. **Reglas candidatas** para CLAUDE.md o REVIEW.md cuando un patrón aparezca dos o más veces. Proponlas, no las apliques.
+9. **Para corregir**: las reglas que debe seguir quien arregle los fallos (sección de la plantilla), para que cualquier agente pueda hacerlo solo con la carpeta de la revisión.
 
-**Registrar las decisiones.** Cuando el usuario responda una pregunta (en el chat o más tarde), escribe su respuesta en el campo **Decisión** de esa ambigüedad en `criterios.md`, con la fecha, y pasa los hallazgos con ese `depende_de` de `esperando-decision` a `pendiente` en `hallazgos.json`. Si la decisión hace que un hallazgo deje de ser un fallo, márcalo como rechazado con ese motivo. No cambies nada más del informe.
+**Registrar las decisiones.** Cuando el usuario responda una pregunta (en el chat o más tarde), escribe su respuesta en el campo **Decisión** de esa ambigüedad en `criterios.md`, con la fecha, y pasa los hallazgos con ese `depende_de` de `esperando-decision` a `pendiente` en `hallazgos.json`, donde también anotas la opción elegida en `decision` de esa duda. Si la decisión hace que un hallazgo deje de ser un fallo, márcalo como rechazado con ese motivo. No cambies nada más del informe.
 
-En el chat responde con el veredicto, los fallos de gravedad alta, las preguntas pendientes y la ruta del informe. Recuerda que los tests del grupo `breaklab` que demuestran fallos fallan a propósito: se excluyen de la suite normal (p. ej. `--exclude-group=breaklab`) hasta corregir el código, y el siguiente paso es arreglarlo hasta que pasen.
+En el chat responde con este resumen breve (unas 15 líneas más dos por cada duda de negocio, en lenguaje sencillo, sin repetir el informe):
+
+```markdown
+**Veredicto:** <dos líneas>
+
+**Qué se hizo**
+- **Revisor A (entradas):** probó <qué, en pocas palabras> → <n> hallazgos.
+- **Revisor B (tests y reglas):** revisó <qué> → <n> hallazgos.
+- **<Otra técnica usada>:** <qué hizo> → <n> hallazgos.
+- **Juez:** de <n> hallazgos confirmó <n> (<F1 alta, F2 media>), rechazó <n> (<motivo principal>) y pasó <n> a pregunta (<A1>).
+
+**Fallos de gravedad alta**
+- **F1.** <la versión "En pocas palabras", en una frase>
+
+**Dudas de negocio (necesitan una decisión)**
+- **A1.** <la pregunta, en lenguaje del negocio>
+  Hoy el sistema <lo que hace, con un ejemplo>. Opciones: <A> o <B>. Espera esta respuesta: <F2 o "ningún fallo">.
+
+**Preguntas técnicas**
+- **A2.** <la pregunta, en una frase>
+
+**Detalle:** `.breaklab/<fecha>-<slug>/informe.md` (qué probó cada uno, en "Qué se probó y métricas"; cada fallo, en "Fallos confirmados"; cada duda, en "Dudas de negocio").
+```
+
+Una línea por técnica o revisor que se usó, y una para el juez. Las dudas de negocio siempre van en el resumen, todas y con su línea de contexto, aunque no haya fallos. Omite "Fallos de gravedad alta", "Dudas de negocio" o "Preguntas técnicas" si no hay. Recuerda que los tests del grupo `breaklab` que demuestran fallos fallan a propósito: se excluyen de la suite normal (p. ej. `--exclude-group=breaklab`) hasta corregir el código, y el siguiente paso es arreglarlo hasta que pasen.
 
 ## Formato de los archivos
 
@@ -141,7 +173,7 @@ Markdown no permite crear botones, pero los visores que más se usan (GitHub, Gi
 
 ### Explicación sencilla
 
-La versión "En pocas palabras" de cada fallo y de cada pregunta la tiene que entender alguien que no programa:
+La versión "En pocas palabras" de cada fallo, cada pregunta y la duda de negocio completa la tiene que entender alguien que no programa:
 
 - Dos o tres frases. Cuenta qué le pasa a quien usa el sistema o al negocio, no qué pasa dentro del código.
 - Sin términos técnicos: nada de excepción, null, endpoint, 500, 422, validación, mutante, request, etc. Si uno es inevitable, explícalo en la misma frase.
@@ -189,6 +221,8 @@ _Lo que ni el código ni el usuario habían definido. Cuando el usuario responde
 
 _<Por qué importa, en lenguaje sencillo.>_
 
+- **Tipo:** negocio | técnica
+- **Hoy el sistema:** <qué hace ahora, en lenguaje sencillo> (`ruta:línea`)
 - **Opción A:** <...>
 - **Opción B:** <...>
 - **Bloquea la revisión:** sí | no
@@ -202,9 +236,9 @@ _<Por qué importa, en lenguaje sencillo.>_
 
 _<Veredicto en dos líneas: qué se revisó y qué se encontró.>_
 
-| Fallos altos | Fallos medios | Fallos bajos | Tests reforzados | Rechazados | Preguntas |
-|---|---|---|---|---|---|
-| 0 | 0 | 0 | 0 | 0 | 0 |
+| Fallos altos | Fallos medios | Fallos bajos | Dudas de negocio | Preguntas técnicas | Tests reforzados | Rechazados |
+|---|---|---|---|---|---|---|
+| 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 - **Alcance:** `ruta/del/código`
 - **Técnicas:** <lista>
@@ -246,9 +280,35 @@ Resultado:
 <comando para correr solo ese test>
 ```
 
-## Preguntas para ti
+## Dudas de negocio
 
-### A1. <la decisión, en una frase>
+_Reglas del negocio que nadie definió y que el código decide hoy por su cuenta. Necesitan que alguien del negocio elija; el código no puede corregirse bien sin esa respuesta._
+
+### A1. <la pregunta, en lenguaje del negocio>
+
+_<Por qué surgió: qué se estaba revisando cuando apareció.>_
+
+#### Qué hace hoy el sistema
+
+<Lo que pasa ahora, con un ejemplo concreto: "si un cliente debe más de 30 días, igual puede hacer un pedido nuevo".>
+
+- **Dónde se decide:** `ruta:línea`
+
+#### Opciones
+
+- **Opción A:** <la regla> → <qué provoca para usuarios o para el negocio>
+- **Opción B:** <la regla> → <qué provoca>
+- **Dejarlo como está:** <qué provoca, si es una opción real>
+
+#### Contexto para decidir
+
+- **A quién afecta:** <tipo de usuario, área o proceso>
+- **Quién debería decidir:** <rol o área: comercial, contabilidad, legal, producto…>
+- **Fallos que esperan esta respuesta:** <F2, F4 o "ninguno">
+
+## Preguntas técnicas
+
+### A2. <la decisión, en una frase>
 
 _<Contexto sin tecnicismos.>_
 
@@ -256,13 +316,26 @@ _<Contexto sin tecnicismos.>_
 - **Opción B:** <qué pasa si eliges esta>
 - **Fallos que esperan esta respuesta:** <F2, F4 o "ninguno">
 
-Responde en el chat (por ejemplo, "A1: opción B") y tu decisión quedará anotada en `criterios.md`.
+Responde las dudas y preguntas en el chat (por ejemplo, "A1: opción B") y tu decisión quedará anotada en `criterios.md`.
 
-## Tests reforzados y métricas
+## Qué se probó y métricas
 
-### <Técnica>
+### <Técnica o revisor, p. ej. "Revisor A (entradas)">
 
-- **<métrica>:** <valor>
+_<Qué intentó, en una o dos frases.>_
+
+- **Casos probados:** <lista corta o resumen, p. ej. "edad: 17, 18, 18.5, -1, '18', vacío, 1e3">
+- **Hallazgos:** <n> (<ids>)
+- **No cubrió:** <lo que quedó fuera>
+- **<Métrica de la técnica>:** <valor>
+
+### Juez
+
+- **Recibidos:** <n>
+- **Confirmados:** <n> (<F1, F2…>)
+- **Rechazados:** <n> (ver "Rechazados")
+- **Pasados a pregunta:** <n> (dudas de negocio: <A1…>; técnicas: <A2…>)
+- **Fundidos por duplicados:** <n>
 
 ## Rechazados
 
@@ -328,10 +401,23 @@ Omite las secciones que queden vacías, salvo "Fallos confirmados" (si no hay, e
       "estado": "pendiente"
     }
   ],
+  "dudas": [
+    {
+      "id": "A1",
+      "clase": "negocio",
+      "pregunta": "<la pregunta>",
+      "comportamiento_actual": "<qué hace hoy el sistema>",
+      "archivo": "ruta:línea",
+      "opciones": ["<opción A>", "<opción B>"],
+      "quien_decide": "<rol o área>",
+      "fallos": ["F2"],
+      "decision": null
+    }
+  ],
   "rechazados": [
     { "origen": "<tecnica>-<n>", "motivo": "<una línea>" }
   ]
 }
 ~~~~
 
-En el JSON, los hallazgos confirmados usan el mismo id que en el informe (`F1`, `F2`…) y `origen` guarda los ids de las técnicas que los encontraron.
+En el JSON, los hallazgos confirmados usan el mismo id que en el informe (`F1`, `F2`…) y `origen` guarda los ids de las técnicas que los encontraron. Las dudas usan su id `A<n>` y, cuando el usuario responde, `decision` guarda la opción elegida.
