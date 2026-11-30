@@ -34,7 +34,7 @@ Las herramientas opcionales (fast-check, Hypothesis, Infection, Stryker, mutmut�
 ### Global, con `-g` (recomendado)
 
 ```bash
-npx skills add Fsjaimes/breakerlab-skill -g
+npx skills add Fsjaimes/breakelab-skill -g
 ```
 
 Con `-g` la skill se instala **a nivel de usuario** (en `~/.agents/skills/`, enlazada a `~/.claude/skills/`) y Claude Code la tiene disponible en **todos tus proyectos**. Es lo recomendado: Breaklab sirve para cualquier código que quieras poner a prueba.
@@ -43,7 +43,7 @@ Con `-g` la skill se instala **a nivel de usuario** (en `~/.agents/skills/`, enl
 
 ```bash
 cd ruta/de/tu/proyecto
-npx skills add Fsjaimes/breakerlab-skill
+npx skills add Fsjaimes/breakelab-skill
 ```
 
 Sin `-g` la skill se instala **solo en el proyecto donde ejecutas el comando** (en su carpeta `.claude/skills/`, y registrada en su `skills-lock.json`). Claude Code solo la ve cuando trabaja dentro de esa carpeta. Sirve para fijar la skill a un repositorio concreto o para probar una versión sin afectar al resto de proyectos.
@@ -57,7 +57,7 @@ npx skills update breaklab        # o: npx skills update -g para las globales
 ### Manual (sin `npx skills`)
 
 ```bash
-git clone https://github.com/Fsjaimes/breakerlab-skill.git ~/.claude/skills/breaklab
+git clone https://github.com/Fsjaimes/breakelab-skill.git ~/.claude/skills/breaklab
 ```
 
 ## Uso
@@ -129,7 +129,7 @@ corrige los fallos de .breaklab/2026-11-24-registro-usuarios/
 ## Estructura
 
 ```
-breakerlab-skill/
+breakelab-skill/
 ├── SKILL.md      # punto de entrada: las 5 fases, las técnicas y el formato de los hallazgos
 └── README.md
 ```
