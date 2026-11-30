@@ -14,8 +14,8 @@ Todo queda en `.breaklab/<fecha>-<slug>/` dentro del proyecto revisado:
 
 | Archivo | Qué incluye |
 |---|---|
-| `criterios.md` | Las reglas verificables que se usaron y las ambigüedades detectadas |
-| `informe.md` | Veredicto, fallos confirmados por gravedad (cada uno explicado en lenguaje sencillo y en detalle técnico, con el comando para reproducirlo listo para copiar), preguntas para ti, tests reforzados y métricas, rechazados, lo que no se cubrió y reglas candidatas para tu `CLAUDE.md` |
+| `criterios.md` | Las reglas verificables que se usaron y las ambigüedades detectadas, separadas en dudas de negocio y preguntas técnicas, con tus decisiones |
+| `informe.md` | Veredicto, fallos confirmados por gravedad (cada uno explicado en lenguaje sencillo y en detalle técnico, con el comando para reproducirlo listo para copiar), dudas de negocio en detalle (qué hace hoy el sistema, opciones, a quién afecta y quién debería decidir), preguntas técnicas, qué probó cada técnica o revisor y qué decidió el juez, rechazados, lo que no se cubrió y reglas candidatas para tu `CLAUDE.md` |
 | `hallazgos.json` | Los mismos hallazgos en formato estructurado, para automatizar después |
 | Tests del grupo `breaklab` | Un test por fallo confirmado, que falla hoy por esa razón exacta |
 
@@ -80,7 +80,7 @@ El argumento es lo que se va a revisar y, opcionalmente, el objetivo. Si falta, 
 | **2. Elegir** | Te pregunta qué técnicas usar y recomienda las que mejor encajan con el tipo de código |
 | **3. Ejecutar** | Lanza un subagente por técnica, en paralelo. Cada hallazgo debe traer evidencia ejecutada |
 | **4. Juzgar** | Un subagente juez nuevo reproduce cada hallazgo y solo confirma los que quedan demostrados con un test |
-| **5. Entregar** | Escribe el informe y el JSON, y te resume el veredicto en el chat |
+| **5. Entregar** | Escribe el informe y el JSON. En el chat te deja un resumen corto: el veredicto, qué probó cada revisor, qué decidió el juez, los fallos graves, las dudas de negocio (siempre, todas) y las preguntas técnicas, con la ruta del informe para ver el detalle |
 
 ## Técnicas
 
